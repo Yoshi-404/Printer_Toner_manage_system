@@ -93,7 +93,7 @@ def salvar(imp, dados, erro, agora):
 
 def _ler(imp):
     try:
-        return imp, ler_impressora(imp.ip, imp.community), None
+        return imp, ler_impressora(imp), None
     except Exception as e:
         return imp, None, e
 

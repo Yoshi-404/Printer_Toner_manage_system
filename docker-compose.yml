@@ -1,0 +1,42 @@
+services:
+  web:
+    build: .
+    container_name: toner_web
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - DJANGO_DEBUG=0
+      - DJANGO_SECRET_KEY=${DJANGO_SECRET_KEY:-chave-de-producao-defina-no-arquivo-env}
+      - DJANGO_ALLOWED_HOSTS=${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,0.0.0.0}
+      - DJANGO_DB_PATH=/app/data/db.sqlite3
+      - TONER_DEMO=${TONER_DEMO:-0}
+    volumes:
+      - toner_data:/app/data
+    env_file:
+      - path: .env
+        required: false
+
+  coletor:
+    build: .
+    container_name: toner_coletor
+    restart: unless-stopped
+    command: python coletor_daemon.py
+    environment:
+      - DJANGO_DEBUG=0
+      - DJANGO_SECRET_KEY=${DJANGO_SECRET_KEY:-chave-de-producao-defina-no-arquivo-env}
+      - DJANGO_ALLOWED_HOSTS=${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,0.0.0.0}
+      - DJANGO_DB_PATH=/app/data/db.sqlite3
+      - TONER_DEMO=${TONER_DEMO:-0}
+      - COLETA_INTERVALO_SEGUNDOS=${COLETA_INTERVALO_SEGUNDOS:-10800}
+    volumes:
+      - toner_data:/app/data
+    env_file:
+      - path: .env
+        required: false
+    depends_on:
+      - web
+
+volumes:
+  toner_data:
+    name: toner_manager_data

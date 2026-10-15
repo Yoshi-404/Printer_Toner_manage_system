@@ -1,0 +1,37 @@
+name: Django CI
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+
+    steps:
+    - name: Checkout repositório
+      uses: actions/checkout@v4
+
+    - name: Configurar Python ${{ matrix.python-version }}
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ matrix.python-version }}
+        cache: 'pip'
+
+    - name: Instalar dependências
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+
+    - name: Executar testes automatizados (manage.py test)
+      env:
+        DJANGO_DEBUG: "1"
+        DJANGO_SECRET_KEY: "ci-secret-key-only-used-for-testing-purposes"
+        DJANGO_ALLOWED_HOSTS: "localhost,127.0.0.1"
+      run: |
+        python manage.py test toner --verbosity=2

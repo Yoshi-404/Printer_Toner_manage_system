@@ -1,3 +1,6 @@
 Django>=5.0,<6.0
+cryptography>=42.0.0
+python-dotenv>=1.0.0
+gunicorn>=21.2.0
 # Opcional, para login via Active Directory:
 # django-auth-ldap

@@ -50,6 +50,7 @@ a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{ou
 <header>
   <strong>Gestão de toner</strong>
   <a href="{% url 'dashboard' %}">Painel</a>
+  <a href="{% url 'painel_tv' %}">Modo TV</a>
   <a href="{% url 'estoque' %}">Estoque</a>
   {% if user.is_staff %}<a href="/admin/">Cadastros</a>{% endif %}
   <span class="sp"></span>

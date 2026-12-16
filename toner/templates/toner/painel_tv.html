@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel TV · Gestão de Toner</title>
+<style>
+:root{
+  --bg:#0f1216;
+  --surface:#161b22;
+  --hover:#1c222b;
+  --border:#252c36;
+  --ink:#eef2f6;
+  --muted:#7a8594;
+  --ok:#34a867;
+  --warn:#d99b26;
+  --crit:#e5484d;
+  --crit-bg:#241417;
+  --warn-bg:#221c12;
+  --nd:#545e6b;
+  --mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+  --sans:"Segoe UI",system-ui,-apple-system,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{
+  height:100%;margin:0;overflow:hidden;
+  background:var(--bg);color:var(--ink);
+  font:14px/1.35 var(--sans);
+  -webkit-font-smoothing:antialiased;
+}
+a{color:inherit;text-decoration:none}
+
+.tv{
+  height:100vh;
+  display:grid;
+  grid-template-rows:56px 1fr 34px;
+}
+
+/* Topo limpo */
+.top{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:24px;
+  padding:0 24px;
+  background:var(--surface);
+  border-bottom:1px solid var(--border);
+}
+.top-left{
+  display:flex;align-items:center;gap:28px;
+}
+.brand{
+  font-size:15px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink);
+}
+.stats{
+  display:flex;align-items:baseline;gap:22px;
+}
+.stat{
+  display:flex;align-items:baseline;gap:7px;
+}
+.stat b{
+  font-family:var(--mono);font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;
+}
+.stat span{
+  font-size:12px;color:var(--muted);
+}
+.stat.crit b{color:var(--crit)}
+.stat.warn b{color:var(--warn)}
+
+.top-right{
+  display:flex;align-items:center;gap:14px;
+}
+.clock{
+  font-family:var(--mono);font-size:20px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;
+}
+.btn{
+  background:transparent;color:var(--muted);border:1px solid var(--border);
+  padding:5px 10px;font:12px var(--sans);cursor:pointer;border-radius:3px;
+}
+.btn:hover{color:var(--ink);border-color:var(--muted)}
+
+/* Corpo: Alertas enxutos + Mosaico respirando */
+.body{
+  display:grid;
+  grid-template-columns:minmax(280px, 29%) 1fr;
+  min-height:0;
+}
+.col-alerts{
+  background:var(--surface);
+  border-right:1px solid var(--border);
+  display:flex;flex-direction:column;min-height:0;overflow:hidden;
+}
+.col-grid{
+  display:flex;flex-direction:column;min-height:0;overflow:hidden;
+}
+.col-head{
+  padding:12px 20px 8px;
+  font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);
+  display:flex;justify-content:space-between;align-items:center;
+  flex:none;
+}
+
+/* Lista de atenção minimalista */
+.alerts{
+  padding:4px 16px 16px;
+  display:flex;flex-direction:column;gap:10px;
+  min-height:0;overflow:hidden;
+}
+.alert{
+  display:block;
+  padding:12px 14px;
+  background:var(--bg);
+  border:1px solid var(--border);
+  border-left:3px solid var(--warn);
+  border-radius:3px;
+}
+.alert:hover{background:var(--hover)}
+.alert.crit,.alert.off{
+  border-left-color:var(--crit);
+  background:var(--crit-bg);
+}
+.alert-head{
+  display:flex;justify-content:space-between;align-items:baseline;gap:10px;
+}
+.alert-name{
+  font-size:15px;font-weight:700;color:var(--ink);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.alert-sector{
+  font-size:12px;color:var(--muted);flex:none;
+}
+.alert-detail{
+  margin-top:8px;
+  display:flex;flex-direction:column;gap:5px;
+}
+.alert-err{
+  font-size:13px;color:#f29b9e;font-weight:600;
+}
+.sup-line{
+  display:grid;
+  grid-template-columns:10px 1fr auto;
+  align-items:center;
+  gap:10px;
+}
+.dot{width:8px;height:8px;border-radius:50%}
+.cor-preto{background:#222;border:1px solid #555}.cor-ciano{background:#19a7d6}.cor-magenta{background:#d4378b}.cor-amarelo{background:#f2c81b}.cor-outro{background:#888}
+.bar{height:6px;background:var(--surface);border-radius:2px;overflow:hidden}
+.fill{height:100%}
+.fill.warn{background:var(--warn)}.fill.crit{background:var(--crit)}.fill.ok{background:var(--ok)}.fill.nd{background:var(--nd)}
+.sup-val{
+  font-family:var(--mono);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;
+}
+.sup-val.crit{color:#ff7b7e}.sup-val.warn{color:var(--warn)}
+.sup-val small{font-weight:400;color:var(--muted);margin-left:6px}
+
+.ok-box{
+  margin:auto;text-align:center;padding:24px;color:var(--muted);
+}
+.ok-box strong{display:block;font-size:16px;color:var(--ok);margin-bottom:4px}
+.more{font-size:12px;color:var(--muted);text-align:center;padding-top:2px}
+
+/* Mosaico limpo (apenas Nome + %) */
+.mosaic{
+  padding:4px 20px 16px;
+  display:grid;
+  grid-template-columns:repeat(auto-fill, minmax(165px, 1fr));
+  grid-auto-rows:minmax(54px, 1fr);
+  gap:10px;
+  min-height:0;
+  flex:1;
+}
+.tile{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:8px 14px;
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-left:3px solid var(--ok);
+  border-radius:3px;
+  min-width:0;
+}
+.tile:hover{background:var(--hover)}
+.tile.warn{border-left-color:var(--warn);background:var(--warn-bg)}
+.tile.crit,.tile.off{border-left-color:var(--crit);background:var(--crit-bg)}
+.tile.nd{border-left-color:var(--nd)}
+
+.tile-info{min-width:0;flex:1}
+.tile-name{
+  font-size:14px;font-weight:600;color:var(--ink);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.tile-sector{
+  font-size:11px;color:var(--muted);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.tile-val{
+  font-family:var(--mono);font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;
+  color:var(--muted);flex:none;
+}
+.tile.warn .tile-val{color:var(--warn)}
+.tile.crit .tile-val,.tile.off .tile-val{color:#ff7b7e}
+
+/* Rodapé discreto */
+.foot{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:0 24px;
+  border-top:1px solid var(--border);
+  background:var(--surface);
+  font-size:12px;color:var(--muted);
+}
+.stock{display:flex;align-items:center;gap:10px;overflow:hidden;white-space:nowrap}
+.stock-tag{
+  font-family:var(--mono);font-size:11px;color:#ff9b9e;
+  background:var(--crit-bg);border:1px solid var(--crit);padding:1px 7px;border-radius:2px;
+}
+.meta{font-family:var(--mono);font-size:11px}
+</style>
+</head>
+<body>
+<div class="tv">
+  <header class="top">
+    <div class="top-left">
+      <span class="brand">Toner // Monitor</span>
+      <div class="stats" id="kpis"></div>
+    </div>
+    <div class="top-right">
+      <span class="clock" id="relogio">--:--</span>
+      <button type="button" class="btn" id="btn-fullscreen">Tela cheia</button>
+      <a class="btn" href="{% url 'dashboard' %}">Painel</a>
+    </div>
+  </header>
+
+  <main class="body">
+    <section class="col-alerts">
+      <div class="col-head">
+        <span>Atenção</span>
+        <span id="atencao-count"></span>
+      </div>
+      <div class="alerts" id="alerts-list"></div>
+    </section>
+
+    <section class="col-grid">
+      <div class="col-head">
+        <span>Impressoras</span>
+        <span id="mosaico-count"></span>
+      </div>
+      <div class="mosaic" id="mosaic-grid"></div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="stock" id="stock-list"></div>
+    <div class="meta">Coleta: <span id="ultima-coleta">{{ dados.ultima_coleta }}</span> · Sync <span id="atualizado-em">{{ dados.atualizado_em }}</span></div>
+  </footer>
+</div>
+
+{{ dados|json_script:"tv-initial-data" }}
+<script>
+(function () {
+  const elClock = document.getElementById("relogio");
+  const elBtnFs = document.getElementById("btn-fullscreen");
+  const elKpis = document.getElementById("kpis");
+  const elAlerts = document.getElementById("alerts-list");
+  const elAlertsCount = document.getElementById("atencao-count");
+  const elMosaic = document.getElementById("mosaic-grid");
+  const elMosaicCount = document.getElementById("mosaico-count");
+  const elStock = document.getElementById("stock-list");
+  const elUltimaColeta = document.getElementById("ultima-coleta");
+  const elAtualizado = document.getElementById("atualizado-em");
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function updateClock() {
+    elClock.textContent = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  }
+  updateClock();
+  setInterval(updateClock, 10000);
+
+  elBtnFs.addEventListener("click", function () {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(function () {});
+    } else {
+      document.exitFullscreen().catch(function () {});
+    }
+  });
+
+  function renderKpis(resumo) {
+    elKpis.replaceChildren();
+    const items = [
+      { label: "impressoras", val: resumo.total, cls: "" },
+      { label: "críticas", val: resumo.criticos, cls: resumo.criticos > 0 ? "crit" : "" },
+      { label: "offline", val: resumo.offline, cls: resumo.offline > 0 ? "crit" : "" },
+    ];
+    if (resumo.atencao > 0) {
+      items.splice(2, 0, { label: "em alerta", val: resumo.atencao, cls: "warn" });
+    }
+    items.forEach(function (it) {
+      const box = el("div", "stat " + it.cls);
+      box.appendChild(el("b", "", it.val));
+      box.appendChild(el("span", "", it.label));
+      elKpis.appendChild(box);
+    });
+  }
+
+  function renderAlerts(atencao) {
+    elAlerts.replaceChildren();
+    elAlertsCount.textContent = atencao.length ? atencao.length : "";
+
+    if (!atencao.length) {
+      const okBox = el("div", "ok-box");
+      okBox.appendChild(el("strong", "", "Tudo normal"));
+      okBox.appendChild(el("span", "", "Nenhuma impressora offline ou crítica."));
+      elAlerts.appendChild(okBox);
+      return;
+    }
+
+    const maxVisible = 7;
+    atencao.slice(0, maxVisible).forEach(function (item) {
+      const card = el("a", "alert " + item.status);
+      card.href = item.url;
+
+      const head = el("div", "alert-head");
+      head.appendChild(el("div", "alert-name", item.nome));
+      head.appendChild(el("div", "alert-sector", item.setor));
+      card.appendChild(head);
+
+      const detail = el("div", "alert-detail");
+      if (!item.online) {
+        detail.appendChild(el("div", "alert-err", item.ultimo_erro || "Sem resposta"));
+      } else {
+        // Mostra apenas os suprimentos em alerta/crítico para não poluir
+        const ruins = item.suprimentos.filter(function (s) {
+          return s.classe === "crit" || s.classe === "warn";
+        });
+        const lista = ruins.length ? ruins : item.suprimentos.slice(0, 2);
+        lista.forEach(function (sup) {
+          const line = el("div", "sup-line");
+          line.appendChild(el("span", "dot cor-" + sup.cor));
+          const bar = el("div", "bar");
+          const fill = el("div", "fill " + sup.classe);
+          fill.style.width = (sup.percentual !== null ? sup.percentual : 0) + "%";
+          bar.appendChild(fill);
+          line.appendChild(bar);
+
+          const val = el("span", "sup-val " + sup.classe, sup.percentual !== null ? sup.percentual + "%" : "n/d");
+          if (sup.previsao_dias !== null && sup.previsao_dias !== undefined) {
+            val.appendChild(el("small", "", "~" + sup.previsao_dias + "d"));
+          }
+          line.appendChild(val);
+          detail.appendChild(line);
+        });
+      }
+      card.appendChild(detail);
+      elAlerts.appendChild(card);
+    });
+
+    if (atencao.length > maxVisible) {
+      elAlerts.appendChild(el("div", "more", "+" + (atencao.length - maxVisible) + " no painel ao lado"));
+    }
+  }
+
+  function renderMosaic(mosaico) {
+    elMosaic.replaceChildren();
+    elMosaicCount.textContent = mosaico.length;
+
+    if (!mosaico.length) {
+      const empty = el("div", "ok-box");
+      empty.appendChild(el("span", "", "Nenhuma impressora ativa."));
+      elMosaic.appendChild(empty);
+      return;
+    }
+
+    mosaico.forEach(function (item) {
+      const tile = el("a", "tile " + item.status);
+      tile.href = item.url;
+
+      const info = el("div", "tile-info");
+      info.appendChild(el("div", "tile-name", item.nome));
+      info.appendChild(el("div", "tile-sector", item.setor));
+      tile.appendChild(info);
+
+      let val = "n/d";
+      if (!item.online) val = "OFF";
+      else if (item.pior_nivel !== null && item.pior_nivel !== undefined) val = item.pior_nivel + "%";
+
+      tile.appendChild(el("div", "tile-val", val));
+      elMosaic.appendChild(tile);
+    });
+  }
+
+  function renderStock(tonersBaixos) {
+    elStock.replaceChildren();
+    if (!tonersBaixos.length) {
+      elStock.textContent = "Estoque de toners em dia";
+      return;
+    }
+    elStock.appendChild(el("span", "", "Estoque baixo:"));
+    tonersBaixos.forEach(function (t) {
+      elStock.appendChild(el("span", "stock-tag", t.nome + ": " + t.estoque));
+    });
+  }
+
+  function renderAll(dados) {
+    renderKpis(dados.resumo);
+    renderAlerts(dados.atencao);
+    renderMosaic(dados.mosaico);
+    renderStock(dados.toners_baixos);
+    elUltimaColeta.textContent = dados.ultima_coleta;
+    elAtualizado.textContent = dados.atualizado_em;
+  }
+
+  renderAll(JSON.parse(document.getElementById("tv-initial-data").textContent));
+
+  setInterval(function () {
+    fetch("{% url 'painel_tv_dados' %}", { headers: { "Accept": "application/json" } })
+      .then(function (resp) { return resp.ok ? resp.json() : null; })
+      .then(function (dados) { if (dados) renderAll(dados); })
+      .catch(function () {});
+  }, 30000);
+})();
+</script>
+</body>
+</html>

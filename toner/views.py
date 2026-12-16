@@ -4,8 +4,10 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import F
-from django.http import HttpResponseForbidden
+from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 import threading
@@ -19,6 +21,116 @@ def ti_required(view):
     def wrapper(request, *args, **kwargs):
         return view(request, *args, **kwargs)
     return wrapper
+
+
+def _status_impressora(imp, limite):
+    """Classifica o status operacional da impressora para o painel TV."""
+    if not imp.online:
+        return "off"
+    pior = imp.pior_nivel
+    if pior is None:
+        return "nd"
+    if pior <= limite:
+        return "crit"
+    if pior <= limite * 2:
+        return "warn"
+    return "ok"
+
+
+def _montar_dados_tv():
+    """Agrega os dados em tempo real para o painel NOC/TV."""
+    limite = settings.TONER_LIMITE_ALERTA
+    impressoras = list(Impressora.objects.filter(ativa=True).prefetch_related("suprimentos"))
+
+    mosaico = []
+    atencao = []
+    contadores = {"ok": 0, "warn": 0, "crit": 0, "off": 0, "nd": 0}
+    coletas = []
+
+    for imp in impressoras:
+        status = _status_impressora(imp, limite)
+        contadores[status] += 1
+        if imp.ultima_coleta:
+            coletas.append(imp.ultima_coleta)
+
+        pior = imp.pior_nivel
+        url = reverse("impressora", args=[imp.pk])
+        mosaico.append({
+            "id": imp.pk,
+            "nome": imp.nome,
+            "setor": imp.setor,
+            "online": imp.online,
+            "pior_nivel": pior,
+            "status": status,
+            "url": url,
+        })
+
+        if status in ("off", "crit", "warn"):
+            suprimentos = []
+            for sup in imp.suprimentos.all():
+                dias = sup.previsao_dias() if sup.classe in ("crit", "warn") else None
+                suprimentos.append({
+                    "nome": sup.nome,
+                    "cor": sup.cor,
+                    "percentual": sup.percentual,
+                    "classe": sup.classe,
+                    "previsao_dias": dias,
+                })
+            atencao.append({
+                "id": imp.pk,
+                "nome": imp.nome,
+                "setor": imp.setor,
+                "ip": imp.ip,
+                "modelo": f"{imp.marca} {imp.modelo}".strip(),
+                "online": imp.online,
+                "ultimo_erro": imp.ultimo_erro,
+                "ultima_coleta": timezone.localtime(imp.ultima_coleta).strftime("%d/%m %H:%M") if imp.ultima_coleta else "nunca",
+                "status": status,
+                "pior_nivel": pior,
+                "url": url,
+                "suprimentos": suprimentos,
+            })
+
+    prioridade = {"off": 0, "crit": 1, "warn": 2}
+    atencao.sort(key=lambda item: (
+        prioridade.get(item["status"], 9),
+        item["pior_nivel"] if item["pior_nivel"] is not None else -1,
+        item["nome"],
+    ))
+
+    toners_baixos = [
+        {"nome": t.nome, "cor": t.cor, "estoque": t.estoque, "estoque_minimo": t.estoque_minimo}
+        for t in ModeloToner.objects.all() if t.baixo
+    ]
+
+    ultima_coleta = timezone.localtime(max(coletas)).strftime("%d/%m %H:%M") if coletas else "nunca"
+
+    return {
+        "resumo": {
+            "total": len(impressoras),
+            "ok": contadores["ok"],
+            "atencao": contadores["warn"],
+            "criticos": contadores["crit"],
+            "offline": contadores["off"],
+            "estoque_baixo": len(toners_baixos),
+        },
+        "atencao": atencao,
+        "mosaico": mosaico,
+        "toners_baixos": toners_baixos,
+        "ultima_coleta": ultima_coleta,
+        "atualizado_em": timezone.localtime().strftime("%H:%M:%S"),
+        "limite": limite,
+    }
+
+
+@ti_required
+def painel_tv(request):
+    return render(request, "toner/painel_tv.html", {"dados": _montar_dados_tv()})
+
+
+@ti_required
+def painel_tv_dados(request):
+    return JsonResponse(_montar_dados_tv())
 
 
 @ti_required

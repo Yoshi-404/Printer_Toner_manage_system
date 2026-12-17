@@ -1,130 +1,132 @@
 # Printer Toner Management System
 
-![Painel do Sistema de Gerenciamento de Toner](docs/screenshots/dashboard.png)
+**English** | [Português](README.pt-BR.md) | [日本語](README.ja.md)
 
-Sistema corporativo para monitoramento automatizado de impressoras de rede, leitura de níveis de suprimentos e contadores via SNMP (Printer MIB RFC 3805 e OIDs proprietárias), controle de estoque de cartuchos e previsão inteligente de consumo.
+![Printer Toner Management System Dashboard](docs/screenshots/dashboard.png)
 
-Desenvolvido em Python e Django, voltado para equipes de Tecnologia da Informação que necessitam de visibilidade centralizada, alertas preventivos e rastreamento de trocas de suprimentos.
+Corporate system for automated network printer monitoring, supply level and page counter collection via SNMP (Printer MIB RFC 3805 and vendor-specific OIDs), cartridge inventory control, and consumption forecasting.
 
----
-
-## Recursos Principais
-
-- **Monitoramento SNMP Multi-versão:** Suporte completo a SNMPv1, SNMPv2c e SNMPv3 (com autenticação e privacidade criptografada via SHA/AES/DES).
-- **Segurança de Credenciais:** As comunidades e senhas SNMP são gravadas criptografadas no banco de dados com cifra simétrica AES-128 via Fernet (chave derivada ou customizada).
-- **Segurança por Padrão:** Configuração com `DEBUG=0` obrigatório por padrão, exigência estrita de `SECRET_KEY` e `ALLOWED_HOSTS` explícito em ambiente produtivo.
-- **Painel em Tempo Real:** Visão consolidada de todas as impressoras cadastradas, níveis percentuais de suprimentos com código de cores e identificação imediata de dispositivos críticos ou offline.
-- **Painel Modo TV (NOC):** Interface dedicada em `/tv/` para televisores e monitores de operação, em tema escuro, sem barra de rolagem e com atualização via JSON (`/tv/dados/`) a cada 30 segundos.
-- **Detecção Automática de Trocas:** Identifica aumentos súbitos de nível de toner e efetua a baixa automática correspondente no estoque cadastrado.
-- **Previsão de Autonomia:** Estimativa de dias restantes de uso para cada cartucho com base no histórico real de consumo dos últimos 30 dias.
-- **Coleta Periódica Automatizada:** Execução programada via serviço daemon em Docker ou cron corporativo.
-- **Cobertura de Testes e CI:** Bateria completa de testes unitários e de integração mockando consultas SNMP, executada via GitHub Actions em múltiplas versões do Python.
+Built with Python and Django for IT teams that need centralized visibility, preventive alerts, and supply replacement tracking.
 
 ---
 
-## Arquitetura e Tecnologias
+## Key Features
 
-- **Linguagem:** Python 3.10+
-- **Framework Web:** Django 5.x
-- **Servidor WSGI:** Gunicorn
-- **Comunicação de Rede:** Net-SNMP (`snmpwalk`)
-- **Criptografia:** Cryptography (Fernet)
-- **Containerização:** Docker e Docker Compose
-- **Testes & CI:** Django Test Suite, GitHub Actions
+- **Multi-version SNMP Monitoring:** Full support for SNMPv1, SNMPv2c, and SNMPv3 (with SHA/AES/DES authentication and encrypted privacy).
+- **Credential Security:** SNMP communities and passwords are stored encrypted in the database using AES-128 symmetric encryption via Fernet (derived or custom key).
+- **Secure by Default:** Enforces `DEBUG=0` by default, strict `SECRET_KEY` validation, and explicit `ALLOWED_HOSTS` in production.
+- **Real-Time Dashboard:** Consolidated view of all registered printers, color-coded supply percentages, and immediate identification of critical or offline devices.
+- **TV Mode Panel (NOC):** Dedicated interface at `/tv/` for office TVs and operations monitors, featuring a dark theme, zero-scroll full-screen layout, and 30-second JSON polling (`/tv/dados/`).
+- **Automatic Replacement Detection:** Detects sudden increases in toner levels and automatically deducts the corresponding cartridge from inventory.
+- **Autonomy Forecast:** Estimates remaining days of use for each cartridge based on actual consumption history over the last 30 days.
+- **Scheduled Periodic Collection:** Automated polling via Docker daemon service or system cron job.
+- **Test Coverage and CI:** Unit and integration test suite with mocked SNMP queries, executed via GitHub Actions across multiple Python versions.
 
-### Fluxo de Coleta e Atualização do Painel
+---
+
+## Architecture and Stack
+
+- **Language:** Python 3.10+
+- **Web Framework:** Django 5.x
+- **WSGI Server:** Gunicorn
+- **Network Communication:** Net-SNMP (`snmpwalk`)
+- **Encryption:** Cryptography (Fernet)
+- **Containerization:** Docker and Docker Compose
+- **Testing & CI:** Django Test Suite, GitHub Actions
+
+### Collection and Panel Update Flow
 
 ```mermaid
 flowchart LR
-    A["coletor_daemon.py / cron"] -->|snmpwalk v1/v2c/v3| B["Impressoras na Rede"]
-    B -->|Níveis e contadores| C["Banco de Dados (Django ORM)"]
-    C -->|Render inicial| D["GET /tv/"]
-    C -->|Polling a cada 30s| E["GET /tv/dados/ (JSON)"]
-    D --> F["Painel Modo TV (NOC)"]
-    E -->|Atualização sem reload| F
+    A["coletor_daemon.py / cron"] -->|snmpwalk v1/v2c/v3| B["Network Printers"]
+    B -->|Levels and counters| C["Database (Django ORM)"]
+    C -->|Initial render| D["GET /tv/"]
+    C -->|30s polling| E["GET /tv/dados/ (JSON)"]
+    D --> F["TV Mode Panel (NOC)"]
+    E -->|Update without reload| F
 ```
 
-### Rotas da Aplicação
+### Application Routes
 
-| Rota | Descrição |
+| Route | Description |
 | :--- | :--- |
-| `/` | Painel principal com filtros por setor, busca de críticos e coleta manual |
-| `/tv/` | Painel Modo TV (NOC) em tela cheia sem rolagem |
-| `/tv/dados/` | Endpoint JSON consumido pelo Modo TV a cada 30 segundos |
-| `/impressora/<id>/` | Detalhes da impressora, histórico de leituras e registro de trocas |
-| `/estoque/` | Controle de estoque de modelos de toner e alertas de reposição |
-| `/coletar/` | Disparo manual da coleta SNMP em segundo plano |
+| `/` | Main dashboard with department filters, critical-only toggle, and manual collection |
+| `/tv/` | Full-screen, zero-scroll TV Mode Panel (NOC) |
+| `/tv/dados/` | JSON endpoint polled by the TV Mode every 30 seconds |
+| `/impressora/<id>/` | Printer details, reading history, and replacement log |
+| `/estoque/` | Toner model inventory control and low-stock alerts |
+| `/coletar/` | Manual trigger for background SNMP collection |
 
 ---
 
-## Painel Modo TV (NOC)
+## TV Mode Panel (NOC)
 
-O endereço `/tv/` foi projetado para exibição contínua em televisores ou monitores de TI sem necessidade de interação manual:
+The `/tv/` route is designed for continuous display on TVs or IT monitors without manual interaction:
 
-- **Topo:** Exibe o total de impressoras ativas, quantidade em estado crítico, quantidade offline, relógio e botão para tela cheia.
-- **Coluna Esquerda (Atenção):** Lista apenas impressoras offline, críticas ou em alerta, ordenadas por prioridade (`offline` -> `crítico` -> `atenção`), exibindo somente os suprimentos abaixo do normal com estimativa de dias restantes.
-- **Coluna Direita (Mosaico):** Grade compacta com todas as impressoras ativas, mostrando nome, setor e o menor percentual atual (ou `OFF` quando sem resposta).
-- **Rodapé:** Exibe os modelos de toner com estoque baixo, horário da última coleta e horário da última sincronização da tela.
+- **Header:** Displays total active printers, critical count, offline count, clock, and fullscreen toggle button.
+- **Left Column (Attention):** Lists only offline, critical, or warning printers, ordered by priority (`offline` -> `critical` -> `warning`), showing only supplies below normal along with estimated remaining days.
+- **Right Column (Mosaic):** Compact grid of all active printers showing name, department, and lowest current percentage (or `OFF` when unreachable).
+- **Footer:** Displays low-stock toner models, last collection timestamp, and last screen sync timestamp.
 
-### Regras de Classificação de Status
+### Status Classification Rules
 
-Considerando `L = TONER_LIMITE_ALERTA` (padrão `15`):
+Given `L = TONER_LIMITE_ALERTA` (default `15`):
 
-| Status | Condição | Exibição no Modo TV |
+| Status | Condition | Display in TV Mode |
 | :--- | :--- | :--- |
-| `off` | `online == False` | Destacado na coluna Atenção e marcado como `OFF` no mosaico |
-| `crit` | `online == True` e menor nível `<= L` | Destacado na coluna Atenção e em vermelho no mosaico |
-| `warn` | `online == True` e `L < menor nível <= 2 * L` | Listado na coluna Atenção e em amarelo no mosaico |
-| `ok` | `online == True` e menor nível `> 2 * L` | Exibido apenas no mosaico em tom neutro |
-| `nd` | Sem leitura de suprimentos disponível | Exibido no mosaico como `n/d` |
+| `off` | `online == False` | Highlighted in Attention column and marked `OFF` in mosaic |
+| `crit` | `online == True` and lowest level `<= L` | Highlighted in Attention column and red in mosaic |
+| `warn` | `online == True` and `L < lowest level <= 2 * L` | Listed in Attention column and yellow in mosaic |
+| `ok` | `online == True` and lowest level `> 2 * L` | Shown only in mosaic with neutral styling |
+| `nd` | No supply readings available | Shown in mosaic as `n/d` |
 
 ---
 
-## Como Rodar
+## Getting Started
 
-### Opção 1: Usando Docker Compose (Recomendado)
+### Option 1: Using Docker Compose (Recommended)
 
-O projeto inclui configuração pronta para executar a aplicação web e o serviço de coleta periódica em contêineres isolados, persistindo o banco de dados em volume dedicado.
+The repository includes a ready-to-use setup to run the web application and the periodic collector in isolated containers with persistent database volume storage.
 
-1. **Clonar o repositório:**
+1. **Clone the repository:**
    ```bash
    git clone https://github.com/Yoshi-404/Printer_Toner_manage_system.git
    cd Printer_Toner_manage_system
    ```
 
-2. **Configurar as variáveis de ambiente:**
+2. **Configure environment variables:**
    ```bash
    cp .env.example .env
    ```
-   Abra o arquivo `.env` e ajuste `DJANGO_SECRET_KEY` e `DJANGO_ALLOWED_HOSTS`.
+   Open `.env` and set `DJANGO_SECRET_KEY` and `DJANGO_ALLOWED_HOSTS`.
 
-3. **Subir os serviços:**
+3. **Start the services:**
    ```bash
    docker compose up -d --build
    ```
 
-4. **Criar o usuário administrador:**
+4. **Create an administrator user:**
    ```bash
    docker compose exec web python manage.py createsuperuser
    ```
 
-5. **Acessar a aplicação:**
-   - Painel de Monitoramento: `http://localhost:8000/`
-   - Painel Modo TV (NOC): `http://localhost:8000/tv/`
-   - Painel Administrativo: `http://localhost:8000/admin/`
+5. **Access the application:**
+   - Monitoring Dashboard: `http://localhost:8000/`
+   - TV Mode Panel (NOC): `http://localhost:8000/tv/`
+   - Admin Panel: `http://localhost:8000/admin/`
 
-6. **Acompanhar os logs da coleta periódica:**
+6. **Follow collector logs:**
    ```bash
    docker compose logs -f coletor
    ```
 
 ---
 
-### Opção 2: Execução Manual / Ambiente Virtual
+### Option 2: Manual Setup / Virtual Environment
 
-#### Pré-requisitos do Sistema Operacional
+#### OS Prerequisites
 
-Instale o utilitário `snmpwalk` no sistema operacional do servidor:
+Install the `snmpwalk` utility on the host OS:
 - **Ubuntu/Debian:**
   ```bash
   sudo apt update && sudo apt install -y snmp
@@ -137,119 +139,119 @@ Instale o utilitário `snmpwalk` no sistema operacional do servidor:
   ```bash
   brew install net-snmp
   ```
-- **Windows:** Instale os binários do Net-SNMP e adicione a pasta `bin` ao `PATH` do sistema.
+- **Windows:** Install Net-SNMP binaries and add the `bin` folder to the system `PATH`.
 
-#### Passo a Passo
+#### Step by Step
 
-1. **Criar e ativar o ambiente virtual:**
+1. **Create and activate a virtual environment:**
    ```bash
    python3 -m venv venv
-   source venv/bin/activate  # No Windows: venv\Scripts\activate
+   source venv/bin/activate  # On Windows: venv\Scripts\activate
    ```
 
-2. **Instalar dependências:**
+2. **Install dependencies:**
    ```bash
    pip install -r requirements.txt
    ```
 
-3. **Configurar as variáveis de ambiente:**
+3. **Configure environment variables:**
    ```bash
    cp .env.example .env
    ```
-   Para testes locais, você pode definir `DJANGO_DEBUG=1` ou preencher uma chave em `DJANGO_SECRET_KEY`.
+   For local testing, set `DJANGO_DEBUG=1` or provide a key in `DJANGO_SECRET_KEY`.
 
-4. **Aplicar migrações:**
+4. **Run migrations:**
    ```bash
    python manage.py migrate
    ```
 
-5. **Criar usuário administrador:**
+5. **Create an administrator user:**
    ```bash
    python manage.py createsuperuser
    ```
 
-6. **Iniciar o servidor de desenvolvimento:**
+6. **Start the development server:**
    ```bash
    python manage.py runserver 0.0.0.0:8000
    ```
 
 ---
 
-## Coleta Automatizada no Servidor
+## Automated Collection on the Server
 
-Para servidores sem Docker, configure uma tarefa agendada no `cron` para executar a leitura a cada 3 horas:
+For non-Docker deployments, configure a `cron` job to run collection every 3 hours:
 
 ```bash
-0 */3 * * * cd /caminho/do/projeto && /caminho/do/projeto/venv/bin/python manage.py coletar_toner >> /var/log/toner_coleta.log 2>&1
+0 */3 * * * cd /path/to/project && /path/to/project/venv/bin/python manage.py coletar_toner >> /var/log/toner_coleta.log 2>&1
 ```
 
-Ou execute a coleta avulsa a qualquer momento via terminal:
+Or run an ad-hoc collection anytime from the terminal:
 ```bash
 python manage.py coletar_toner
 ```
 
 ---
 
-## Modo de Demonstração (Demo)
+## Demo Mode
 
-Caso queira avaliar o sistema sem dispositivos físicos na rede, utilize os dados fictícios:
+To evaluate the system without physical printers on the network, use the sample dataset:
 
 ```bash
-# Popula o banco com impressoras simuladas e histórico
+# Populate the database with simulated printers and history
 python manage.py popular_demo
 
-# Executa em modo de demonstração
+# Run in demo mode
 TONER_DEMO=1 python manage.py runserver
 ```
 
 ---
 
-## Executando os Testes Automatizados
+## Running Automated Tests
 
-O sistema conta com suíte de testes unitários e de integração que validam:
-- Criptografia e decriptografia de credenciais SNMP
-- Montagem de parâmetros e chamadas SNMPv1, SNMPv2c e SNMPv3
-- Parser de OIDs da Printer MIB e regras de suprimentos Brother
-- Coleta paralela, tratamento de erros e falhas de conexão
-- Classificação de níveis de alerta, estimativa de dias e baixa de estoque
-- Renderização do painel Modo TV (`/tv/`), ordenação de ocorrências e resposta JSON (`/tv/dados/`)
+The test suite validates:
+- Encryption and decryption of SNMP credentials
+- Parameter building and execution for SNMPv1, SNMPv2c, and SNMPv3
+- Printer MIB OID parsing and Brother supply rules
+- Parallel collection, error handling, and connection failures
+- Alert level classification, remaining days estimation, and inventory deduction
+- TV Mode panel rendering (`/tv/`), alert ordering, and JSON payload (`/tv/dados/`)
 
-Para executar a suíte de testes:
+Run the test suite:
 ```bash
 DJANGO_DEBUG=1 python manage.py test toner --verbosity=2
 ```
 
 ---
 
-## Configurações e Variáveis de Ambiente (.env)
+## Configuration and Environment Variables (.env)
 
-| Variável | Padrão | Descrição |
+| Variable | Default | Description |
 | :--- | :--- | :--- |
-| `DJANGO_DEBUG` | `0` | Modo de depuração (`0` para produção, `1` para dev) |
-| `DJANGO_SECRET_KEY` | *(Obrigatório em produção)* | Chave criptográfica única da aplicação |
-| `DJANGO_ALLOWED_HOSTS` | *(Obrigatório em produção)* | Lista de domínios/IPs permitidos separados por vírgula |
-| `DJANGO_DB_PATH` | `db.sqlite3` | Caminho do arquivo SQLite (ou volume Docker) |
-| `TONER_DEMO` | `0` | Se `1`, simula dados sem consultar a rede |
-| `TONER_LIMITE_ALERTA` | `15` | Percentual mínimo que dispara nível crítico e e-mails |
-| `TONER_SALTO_TROCA` | `30` | Variação percentual para registrar troca automática |
-| `SNMP_ENCRYPTION_KEY` | *(Derivada de SECRET_KEY)* | Chave Fernet de 32 bytes base64 para credenciais SNMP |
-| `COLETA_INTERVALO_SEGUNDOS` | `10800` | Intervalo do daemon no Docker (10800s = 3 horas) |
+| `DJANGO_DEBUG` | `0` | Debug mode (`0` for production, `1` for dev) |
+| `DJANGO_SECRET_KEY` | *(Required in production)* | Unique application cryptographic key |
+| `DJANGO_ALLOWED_HOSTS` | *(Required in production)* | Comma-separated list of allowed domains/IPs |
+| `DJANGO_DB_PATH` | `db.sqlite3` | SQLite file path (or Docker volume) |
+| `TONER_DEMO` | `0` | If `1`, simulates data without querying the network |
+| `TONER_LIMITE_ALERTA` | `15` | Minimum percentage that triggers critical level and alerts |
+| `TONER_SALTO_TROCA` | `30` | Percentage jump threshold to record an automatic replacement |
+| `SNMP_ENCRYPTION_KEY` | *(Derived from SECRET_KEY)* | 32-byte base64 Fernet key for SNMP credentials |
+| `COLETA_INTERVALO_SEGUNDOS` | `10800` | Docker daemon polling interval (10800s = 3 hours) |
 
 ---
 
-## Configuração do Repositório no GitHub
+## GitHub Repository Setup
 
-Ao publicar o repositório no GitHub:
+When publishing the repository on GitHub:
 
-1. **Descrição e Tópicos:**
-   - Na página inicial do repositório no GitHub, clique no ícone de engrenagem ao lado de **About** (canto superior direito).
-   - **Description:** `Sistema corporativo em Django para monitoramento e gestão de níveis de toner de impressoras via SNMP com suporte a Docker e SNMPv3.`
-   - **Topics:** adicione as tags: `django`, `python`, `snmp`, `snmpv3`, `printer-management`, `toner-monitoring`, `docker`, `devops`.
-2. **Licença:** O arquivo `LICENSE` no modelo MIT está incluído na raiz do projeto.
-3. **Continuous Integration:** O workflow `.github/workflows/django.yml` executa automaticamente os testes em cada push ou pull request na branch `main`.
+1. **Description and Topics:**
+   - On the repository main page, click the gear icon next to **About** (top right).
+   - **Description:** `Corporate Django system for monitoring and managing printer toner levels via SNMP with Docker and SNMPv3 support.`
+   - **Topics:** add tags: `django`, `python`, `snmp`, `snmpv3`, `printer-management`, `toner-monitoring`, `docker`, `devops`.
+2. **License:** The MIT `LICENSE` file is included in the project root.
+3. **Continuous Integration:** `.github/workflows/django.yml` automatically runs tests on every push or pull request to `main`.
 
 ---
 
-## Licença
+## License
 
-Distribuído sob a licença MIT. Consulte o arquivo [LICENSE](file:///Users/yoshi/Downloads/toner_manager/LICENSE) para obter mais informações.
+Distributed under the MIT License. See [LICENSE](LICENSE) for more information.

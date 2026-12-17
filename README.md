@@ -14,6 +14,7 @@ Desenvolvido em Python e Django, voltado para equipes de Tecnologia da Informaç
 - **Segurança de Credenciais:** As comunidades e senhas SNMP são gravadas criptografadas no banco de dados com cifra simétrica AES-128 via Fernet (chave derivada ou customizada).
 - **Segurança por Padrão:** Configuração com `DEBUG=0` obrigatório por padrão, exigência estrita de `SECRET_KEY` e `ALLOWED_HOSTS` explícito em ambiente produtivo.
 - **Painel em Tempo Real:** Visão consolidada de todas as impressoras cadastradas, níveis percentuais de suprimentos com código de cores e identificação imediata de dispositivos críticos ou offline.
+- **Painel Modo TV (NOC):** Interface dedicada em `/tv/` para televisores e monitores de operação, em tema escuro, sem barra de rolagem e com atualização via JSON (`/tv/dados/`) a cada 30 segundos.
 - **Detecção Automática de Trocas:** Identifica aumentos súbitos de nível de toner e efetua a baixa automática correspondente no estoque cadastrado.
 - **Previsão de Autonomia:** Estimativa de dias restantes de uso para cada cartucho com base no histórico real de consumo dos últimos 30 dias.
 - **Coleta Periódica Automatizada:** Execução programada via serviço daemon em Docker ou cron corporativo.
@@ -30,6 +31,52 @@ Desenvolvido em Python e Django, voltado para equipes de Tecnologia da Informaç
 - **Criptografia:** Cryptography (Fernet)
 - **Containerização:** Docker e Docker Compose
 - **Testes & CI:** Django Test Suite, GitHub Actions
+
+### Fluxo de Coleta e Atualização do Painel
+
+```mermaid
+flowchart LR
+    A["coletor_daemon.py / cron"] -->|snmpwalk v1/v2c/v3| B["Impressoras na Rede"]
+    B -->|Níveis e contadores| C["Banco de Dados (Django ORM)"]
+    C -->|Render inicial| D["GET /tv/"]
+    C -->|Polling a cada 30s| E["GET /tv/dados/ (JSON)"]
+    D --> F["Painel Modo TV (NOC)"]
+    E -->|Atualização sem reload| F
+```
+
+### Rotas da Aplicação
+
+| Rota | Descrição |
+| :--- | :--- |
+| `/` | Painel principal com filtros por setor, busca de críticos e coleta manual |
+| `/tv/` | Painel Modo TV (NOC) em tela cheia sem rolagem |
+| `/tv/dados/` | Endpoint JSON consumido pelo Modo TV a cada 30 segundos |
+| `/impressora/<id>/` | Detalhes da impressora, histórico de leituras e registro de trocas |
+| `/estoque/` | Controle de estoque de modelos de toner e alertas de reposição |
+| `/coletar/` | Disparo manual da coleta SNMP em segundo plano |
+
+---
+
+## Painel Modo TV (NOC)
+
+O endereço `/tv/` foi projetado para exibição contínua em televisores ou monitores de TI sem necessidade de interação manual:
+
+- **Topo:** Exibe o total de impressoras ativas, quantidade em estado crítico, quantidade offline, relógio e botão para tela cheia.
+- **Coluna Esquerda (Atenção):** Lista apenas impressoras offline, críticas ou em alerta, ordenadas por prioridade (`offline` -> `crítico` -> `atenção`), exibindo somente os suprimentos abaixo do normal com estimativa de dias restantes.
+- **Coluna Direita (Mosaico):** Grade compacta com todas as impressoras ativas, mostrando nome, setor e o menor percentual atual (ou `OFF` quando sem resposta).
+- **Rodapé:** Exibe os modelos de toner com estoque baixo, horário da última coleta e horário da última sincronização da tela.
+
+### Regras de Classificação de Status
+
+Considerando `L = TONER_LIMITE_ALERTA` (padrão `15`):
+
+| Status | Condição | Exibição no Modo TV |
+| :--- | :--- | :--- |
+| `off` | `online == False` | Destacado na coluna Atenção e marcado como `OFF` no mosaico |
+| `crit` | `online == True` e menor nível `<= L` | Destacado na coluna Atenção e em vermelho no mosaico |
+| `warn` | `online == True` e `L < menor nível <= 2 * L` | Listado na coluna Atenção e em amarelo no mosaico |
+| `ok` | `online == True` e menor nível `> 2 * L` | Exibido apenas no mosaico em tom neutro |
+| `nd` | Sem leitura de suprimentos disponível | Exibido no mosaico como `n/d` |
 
 ---
 
@@ -63,6 +110,7 @@ O projeto inclui configuração pronta para executar a aplicação web e o servi
 
 5. **Acessar a aplicação:**
    - Painel de Monitoramento: `http://localhost:8000/`
+   - Painel Modo TV (NOC): `http://localhost:8000/tv/`
    - Painel Administrativo: `http://localhost:8000/admin/`
 
 6. **Acompanhar os logs da coleta periódica:**
@@ -164,6 +212,7 @@ O sistema conta com suíte de testes unitários e de integração que validam:
 - Parser de OIDs da Printer MIB e regras de suprimentos Brother
 - Coleta paralela, tratamento de erros e falhas de conexão
 - Classificação de níveis de alerta, estimativa de dias e baixa de estoque
+- Renderização do painel Modo TV (`/tv/`), ordenação de ocorrências e resposta JSON (`/tv/dados/`)
 
 Para executar a suíte de testes:
 ```bash
